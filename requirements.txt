@@ -1,0 +1,7 @@
+# Scraper: ddgs permite backends Bing/Brave (DuckDuckGo suele devolver 0 en entornos automatizados)
+ddgs>=9.0
+requests>=2.28
+beautifulsoup4>=4.12
+# App
+streamlit>=1.28
+pandas>=2.0
