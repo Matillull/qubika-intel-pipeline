@@ -2,14 +2,14 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
-st.set_page_config(page_title="Qubika Intel", layout="wide")
+st.set_page_config(page_title="Qubika Market Intel", layout="wide")
 
 def load_data():
     conn = sqlite3.connect('qubika_leads.db')
-    # Traemos TODOS los datos nuevos
     query = """
-        SELECT j.id AS job_id, c.name, c.industry, c.years_operating, c.location_city, c.location_country,
-               j.title, j.description, j.savings_potential, j.savings_reasoning, j.url
+        SELECT j.id AS job_id, c.name, c.location_city, 
+               j.title, j.description, j.salary, j.posted_date,
+               j.savings_potential, j.savings_reasoning, j.url, j.detected_stack
         FROM jobs j JOIN companies c ON j.company_id = c.id
         WHERE j.status = 'Analyzed'
     """
@@ -17,43 +17,45 @@ def load_data():
     conn.close()
     return df
 
-st.title("🚀 Pipeline de Inteligencia de Mercado")
-st.markdown("### Oportunidades de Migración a Databricks")
-st.markdown("---")
+st.title("💼 Qubika Intelligence Pipeline")
+st.markdown("### Monitor de Oportunidades: Modernización de Datos")
 
 df = load_data()
 
 if df.empty:
-    st.info("Esperando ejecución del pipeline... (Corre scraper.py y analyzer.py)")
+    st.warning("⚠️ No hay datos analizados. Ejecuta 'scraper.py' y luego 'analyzer.py'.")
 else:
+    # Sidebar con filtros
+    stack_filter = st.sidebar.multiselect("Filtrar por Stack", df['detected_stack'].unique())
+    if stack_filter:
+        df = df[df['detected_stack'].isin(stack_filter)]
+
     for _, row in df.iterrows():
-        # Usamos un contenedor con borde para que parezca una "Card"
         with st.container(border=True):
-            c1, c2, c3 = st.columns([2, 1, 1])
+            col1, col2, col3 = st.columns([2, 1, 1])
             
-            with c1:
-                st.header(f"🏢 {row['name']}")
-                st.write(f"**Puesto:** {row['title']}")
-                
-                # --- NUEVO: Detalles de la Empresa (Expander) ---
-                with st.expander("ℹ️ Ver Detalles de la Empresa"):
-                    st.markdown(f"""
-                    - **Industria:** {row['industry']}
-                    - **Antigüedad:** {row['years_operating']} años
-                    - **Ubicación:** {row['location_city']}, {row['location_country']}
-                    """)
+            with col1:
+                st.subheader(f"{row['name']}")
+                st.write(f"📍 **{row['location_city']}** | 🕒 {row['posted_date']}")
+                st.markdown(f"**Rol:** `{row['title']}`")
+                # Badge de Stack
+                st.info(f"🛠️ Stack Detectado: {row['detected_stack']}")
 
-            with c2:
+            with col2:
+                # Si es un lead premium, mostramos el salario en grande
+                if row['salary'] != "No especificado":
+                    st.metric("Presupuesto Estimado", row['salary'])
                 st.metric("Potencial de Ahorro", row['savings_potential'])
-                st.caption(f"Motivo: {row['savings_reasoning']}")
-            
-            with c3:
-                st.write("") # Espaciador
-                # --- NUEVO: Detalles del Trabajo (Botón toggle) ---
-                if st.button("📄 Ver Descripción Técnica", key=f"btn_{row['job_id']}"):
-                    st.info(row['description'])
-                
-                st.link_button("🔗 Ir a LinkedIn", row['url'])
 
-if st.sidebar.button('🔄 Recargar Dashboard'):
+            with col3:
+                st.write("**Justificación Técnica:**")
+                st.caption(row['savings_reasoning'])
+                
+                # Expandir descripción técnica
+                with st.expander("🔍 Ver Análisis de Vacante"):
+                    st.write(row['description'])
+                
+                st.link_button("🚀 Abrir en LinkedIn", row['url'])
+
+if st.button('🔄 Actualizar Datos'):
     st.rerun()
